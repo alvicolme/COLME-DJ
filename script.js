@@ -1,8 +1,9 @@
-// ==========================================
-// DJ COLME — Wii Glass World
-// ==========================================
+// ============================================
+// DJ COLME — WII GLASS WORLD
+// Versión corregida
+// ============================================
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 const audio = $("audio");
 const songList = $("songList");
@@ -10,16 +11,19 @@ const songForm = $("songForm");
 
 let songs = [];
 let currentSong = null;
-let toastTimer;
+let toastTimer = null;
+
+let THREE = null;
+let targetColor = null;
+let sceneObjects = null;
+
 let audioContext = null;
 let analyser = null;
 let frequencyData = null;
-let sceneObjects = null;
-let targetColor = new THREE.Color("#8bdfff");
 
-// ==========================================
+// ============================================
 // VENTANAS
-// ==========================================
+// ============================================
 
 function openOverlay(id) {
   $(id).classList.add("open");
@@ -54,9 +58,9 @@ document.addEventListener("keydown", event => {
   }
 });
 
-// ==========================================
+// ============================================
 // AVISOS
-// ==========================================
+// ============================================
 
 function showToast(message) {
   const toast = $("toast");
@@ -64,14 +68,25 @@ function showToast(message) {
   toast.classList.add("show");
 
   clearTimeout(toastTimer);
+
   toastTimer = setTimeout(() => {
     toast.classList.remove("show");
   }, 2600);
 }
 
-// ==========================================
-// BIBLIOTECA MUSICAL
-// ==========================================
+// ============================================
+// BIBLIOTECA DE CANCIONES
+// ============================================
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
 
 songForm.addEventListener("submit", event => {
   event.preventDefault();
@@ -82,7 +97,7 @@ songForm.addEventListener("submit", event => {
   const coverFile = $("coverFile").files[0];
 
   if (!name || !audioFile || !coverFile) {
-    showToast("Completa todos los campos obligatorios.");
+    showToast("Completa los campos obligatorios.");
     return;
   }
 
@@ -92,22 +107,19 @@ songForm.addEventListener("submit", event => {
     return;
   }
 
-  const song = {
+  songs.push({
     id: crypto.randomUUID(),
     name,
     artist,
     audio: URL.createObjectURL(audioFile),
     cover: URL.createObjectURL(coverFile),
     filename: audioFile.name
-  };
+  });
 
-  songs.push(song);
   renderSongs();
-
   songForm.reset();
   closeOverlay($("addOverlay"));
-
-  showToast("¡Mezcla añadida a tu biblioteca!");
+  showToast("¡Mezcla añadida!");
 });
 
 function renderSongs() {
@@ -126,26 +138,16 @@ function renderSongs() {
   }
 
   songList.innerHTML = songs.map(song => `
-    <article class="song-card" data-id="${song.id}">
+    <article class="song-card">
       <img class="song-art" src="${song.cover}" alt="Portada">
-      <h3 title="${escapeHTML(song.name)}">${escapeHTML(song.name)}</h3>
+      <h3>${escapeHTML(song.name)}</h3>
       <p>${escapeHTML(song.artist)}</p>
       <div class="song-card-actions">
         <button data-play="${song.id}">▶ Escuchar</button>
-        <button class="delete-song" data-delete="${song.id}" title="Eliminar">×</button>
+        <button class="delete-song" data-delete="${song.id}">×</button>
       </div>
     </article>
   `).join("");
-}
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[character]);
 }
 
 songList.addEventListener("click", event => {
@@ -161,9 +163,7 @@ songList.addEventListener("click", event => {
     const id = deleteButton.dataset.delete;
     const song = songs.find(item => item.id === id);
 
-    if (!song) return;
-
-    if (!confirm(`¿Quieres eliminar "${song.name}"?`)) return;
+    if (!song || !confirm(`¿Eliminar "${song.name}"?`)) return;
 
     if (currentSong?.id === id) {
       audio.pause();
@@ -181,8 +181,6 @@ songList.addEventListener("click", event => {
   }
 });
 
-// Carrusel
-
 $("carouselLeft").addEventListener("click", () => {
   songList.scrollBy({ left: -420, behavior: "smooth" });
 });
@@ -191,9 +189,9 @@ $("carouselRight").addEventListener("click", () => {
   songList.scrollBy({ left: 420, behavior: "smooth" });
 });
 
-// ==========================================
+// ============================================
 // REPRODUCTOR
-// ==========================================
+// ============================================
 
 async function playSong(song) {
   currentSong = song;
@@ -209,13 +207,13 @@ async function playSong(song) {
 
   try {
     await audio.play();
-    updatePlayButton();
     closeOverlay($("songsOverlay"));
     showToast("¡Que empiece la sesión!");
   } catch (error) {
-    updatePlayButton();
-    showToast("Pulsa ▶ para comenzar la reproducción.");
+    showToast("Pulsa reproducir para comenzar.");
   }
+
+  updatePlayButton();
 }
 
 function resetPlayer() {
@@ -240,7 +238,7 @@ $("playButton").addEventListener("click", async () => {
     try {
       await audio.play();
     } catch {
-      showToast("No se ha podido reproducir el audio.");
+      showToast("No se ha podido reproducir.");
     }
   } else {
     audio.pause();
@@ -251,10 +249,6 @@ $("playButton").addEventListener("click", async () => {
 
 function updatePlayButton() {
   $("playButton").textContent = audio.paused ? "▶" : "Ⅱ";
-  $("playButton").setAttribute(
-    "aria-label",
-    audio.paused ? "Reproducir" : "Pausar"
-  );
 }
 
 audio.addEventListener("play", updatePlayButton);
@@ -267,15 +261,14 @@ audio.addEventListener("loadedmetadata", () => {
 audio.addEventListener("timeupdate", () => {
   if (!audio.duration) return;
 
-  $("progress").value = (audio.currentTime / audio.duration) * 100;
+  $("progress").value = audio.currentTime / audio.duration * 100;
   $("currentTime").textContent = formatTime(audio.currentTime);
 });
 
 $("progress").addEventListener("input", () => {
-  if (!audio.duration) return;
-
-  audio.currentTime =
-    (Number($("progress").value) / 100) * audio.duration;
+  if (audio.duration) {
+    audio.currentTime = Number($("progress").value) / 100 * audio.duration;
+  }
 });
 
 $("volume").addEventListener("input", () => {
@@ -294,10 +287,6 @@ $("downloadButton").addEventListener("click", () => {
   link.click();
 });
 
-audio.addEventListener("error", () => {
-  if (currentSong) showToast("No se ha podido cargar este audio.");
-});
-
 function formatTime(seconds) {
   if (!Number.isFinite(seconds)) return "0:00";
 
@@ -305,13 +294,13 @@ function formatTime(seconds) {
   const remaining = Math.floor(seconds % 60);
 
   return `${minutes}:${String(remaining).padStart(2, "0")}`;
-}
-
-// ==========================================
-// COLOR DE LA PORTADA
-// ==========================================
+}// ============================================
+// COLOR DINÁMICO DE LA PORTADA
+// ============================================
 
 function changeStageColor(imageURL) {
+  if (!targetColor) return;
+
   if (!imageURL) {
     targetColor.set("#8bdfff");
     return;
@@ -324,7 +313,10 @@ function changeStageColor(imageURL) {
     canvas.width = 20;
     canvas.height = 20;
 
-    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const context = canvas.getContext("2d", {
+      willReadFrequently: true
+    });
+
     context.drawImage(image, 0, 0, 20, 20);
 
     const pixels = context.getImageData(0, 0, 20, 20).data;
@@ -357,18 +349,21 @@ function changeStageColor(imageURL) {
   image.src = imageURL;
 }
 
-// ==========================================
-// ESCENARIO 3D — THREE.JS
-// ==========================================
+// ============================================
+// ESCENARIO 3D
+// ============================================
 
 async function start3D() {
   const loading = $("stageLoading");
   const canvas = $("scene");
 
   try {
-    const THREE = await import(
+    THREE = await import(
       "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
     );
+
+    // CORRECCIÓN: THREE ya está cargado antes de crear el color.
+    targetColor = new THREE.Color("#8bdfff");
 
     const renderer = new THREE.WebGLRenderer({
       canvas,
@@ -394,7 +389,11 @@ async function start3D() {
     camera.position.set(0, 4.5, 10.5);
     camera.lookAt(0, 1.6, 0);
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x9acde5, 2));
+    // ILUMINACIÓN
+
+    scene.add(
+      new THREE.HemisphereLight(0xffffff, 0x9acde5, 2)
+    );
 
     const mainLight = new THREE.DirectionalLight(0xffffff, 3);
     mainLight.position.set(-4, 8, 6);
@@ -404,30 +403,29 @@ async function start3D() {
     blueLight.position.set(4, 3, 3);
     scene.add(blueLight);
 
-    const floorMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0xe9f9ff,
-      roughness: 0.23,
-      metalness: 0.08,
-      clearcoat: 1
-    });
+    // SUELO
 
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(7, 80),
-      floorMaterial
+      new THREE.MeshPhysicalMaterial({
+        color: 0xe9f9ff,
+        roughness: 0.23,
+        metalness: 0.08,
+        clearcoat: 1
+      })
     );
 
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.05;
     scene.add(floor);
 
-    // Plataforma circular
+    // PLATAFORMA
 
     const platformMaterial = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       roughness: 0.17,
       metalness: 0.12,
-      clearcoat: 1,
-      clearcoatRoughness: 0.1
+      clearcoat: 1
     });
 
     const platform = new THREE.Mesh(
@@ -451,7 +449,7 @@ async function start3D() {
     platformEdge.position.y = 0.25;
     scene.add(platformEdge);
 
-    // Arco decorativo
+    // ARCO
 
     const arch = new THREE.Mesh(
       new THREE.TorusGeometry(2.45, 0.11, 18, 100, Math.PI),
@@ -466,7 +464,7 @@ async function start3D() {
     arch.position.set(0, 3.05, -1.15);
     scene.add(arch);
 
-    // Mesa DJ
+    // MESA DJ
 
     const deskMaterial = new THREE.MeshPhysicalMaterial({
       color: 0xf8fdff,
@@ -485,7 +483,7 @@ async function start3D() {
     desk.position.set(0, 1.35, 1.15);
     scene.add(desk);
 
-    // Patas de la mesa
+    // PATAS
 
     for (const x of [-2.25, 2.25]) {
       const leg = new THREE.Mesh(
@@ -497,7 +495,7 @@ async function start3D() {
       scene.add(leg);
     }
 
-    // Platos giratorios
+    // PLATOS GIRATORIOS
 
     const platters = [];
 
@@ -544,7 +542,9 @@ async function start3D() {
       for (let i = 0; i < 4; i++) {
         const ring = new THREE.Mesh(
           new THREE.TorusGeometry(0.34 + i * 0.07, 0.006, 6, 60),
-          new THREE.MeshStandardMaterial({ color: 0x738a9b })
+          new THREE.MeshStandardMaterial({
+            color: 0x738a9b
+          })
         );
 
         ring.rotation.x = Math.PI / 2;
@@ -555,7 +555,7 @@ async function start3D() {
       platters.push(disc);
     }
 
-    // Mezclador central
+    // MEZCLADOR
 
     const mixer = new THREE.Mesh(
       new THREE.BoxGeometry(1.05, 0.09, 1.2),
@@ -582,7 +582,7 @@ async function start3D() {
       scene.add(knob);
     }
 
-    // Altavoces
+    // ALTAVOCES
 
     const speakers = [];
 
@@ -605,7 +605,9 @@ async function start3D() {
       for (const y of [-0.45, 0.35]) {
         const ring = new THREE.Mesh(
           new THREE.TorusGeometry(0.23, 0.045, 12, 48),
-          new THREE.MeshStandardMaterial({ color: 0x78cce9 })
+          new THREE.MeshStandardMaterial({
+            color: 0x78cce9
+          })
         );
 
         ring.position.set(0, y, 0.34);
@@ -627,7 +629,7 @@ async function start3D() {
       speakers.push(speaker);
     }
 
-    // Personaje estilo Mii simplificado
+    // PERSONAJE ESTILO MII
 
     const character = new THREE.Group();
     character.position.set(0, 0.28, 0.1);
@@ -670,17 +672,19 @@ async function start3D() {
     face.scale.set(0.9, 1.05, 0.82);
     head.add(face);
 
-    // Pelo
+    // PELO
 
     const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.54, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.48),
+      new THREE.SphereGeometry(
+        0.54, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.48
+      ),
       dark
     );
 
     hair.position.y = 0.12;
     head.add(hair);
 
-    // Ojos
+    // OJOS
 
     for (const x of [-0.17, 0.17]) {
       const eye = new THREE.Mesh(
@@ -692,18 +696,20 @@ async function start3D() {
       head.add(eye);
     }
 
-    // Sonrisa
+    // SONRISA
 
     const smile = new THREE.Mesh(
       new THREE.TorusGeometry(0.11, 0.018, 8, 24, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0x9b514d })
+      new THREE.MeshStandardMaterial({
+        color: 0x9b514d
+      })
     );
 
     smile.position.set(0, -0.16, 0.43);
     smile.rotation.z = Math.PI;
     head.add(smile);
 
-    // Brazos animados
+    // BRAZOS
 
     const arms = [];
 
@@ -722,7 +728,7 @@ async function start3D() {
       pivot.add(arm);
 
       const hand = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 20, 16),
+        new THREE.SphereGeometry(0.16, 20, 20),
         skin
       );
 
@@ -732,7 +738,7 @@ async function start3D() {
       arms.push(pivot);
     }
 
-    // Piernas
+    // PIERNAS
 
     for (const x of [-0.2, 0.2]) {
       const leg = new THREE.Mesh(
@@ -744,13 +750,15 @@ async function start3D() {
       character.add(leg);
     }
 
-    // Luces decorativas flotantes
+    // PARTÍCULAS
 
     const particles = [];
 
     for (let i = 0; i < 35; i++) {
       const particle = new THREE.Mesh(
-        new THREE.SphereGeometry(0.035 + Math.random() * 0.045, 12, 12),
+        new THREE.SphereGeometry(
+          0.035 + Math.random() * 0.045, 12, 12
+        ),
         new THREE.MeshStandardMaterial({
           color: 0xffffff,
           emissive: 0x73cfff,
@@ -769,7 +777,6 @@ async function start3D() {
     }
 
     sceneObjects = {
-      THREE,
       renderer,
       scene,
       camera,
@@ -785,6 +792,8 @@ async function start3D() {
     };
 
     loading.classList.add("hidden");
+
+    // REDIMENSIONAR
 
     function resize() {
       const width = canvas.clientWidth;
@@ -802,7 +811,7 @@ async function start3D() {
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
 
-    // Bucle de animación
+    // ANIMACIÓN
 
     const clock = new THREE.Clock();
 
@@ -826,7 +835,7 @@ async function start3D() {
 
       const movement = playing ? 1 : 0.25;
 
-      platters.forEach((platter, index) => {
+      platters.forEach(platter => {
         platter.rotation.y += playing ? 0.11 : 0.002;
       });
 
@@ -873,36 +882,44 @@ async function start3D() {
 
     animate();
 
-    // Analizador de audio
+    // ANALIZADOR DE AUDIO
 
     audio.addEventListener("play", async () => {
-      if (!audioContext) {
-        audioContext = new AudioContext();
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 256;
+      try {
+        if (!audioContext) {
+          audioContext = new AudioContext();
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 256;
 
-        const source = audioContext.createMediaElementSource(audio);
-        source.connect(analyser);
-        analyser.connect(audioContext.destination);
+          const source =
+            audioContext.createMediaElementSource(audio);
 
-        frequencyData = new Uint8Array(analyser.frequencyBinCount);
-      }
+          source.connect(analyser);
+          analyser.connect(audioContext.destination);
 
-      if (audioContext.state === "suspended") {
-        await audioContext.resume();
+          frequencyData =
+            new Uint8Array(analyser.frequencyBinCount);
+        }
+
+        if (audioContext.state === "suspended") {
+          await audioContext.resume();
+        }
+      } catch (error) {
+        console.warn("Analizador de audio no disponible:", error);
       }
     });
 
   } catch (error) {
     console.error("Error al iniciar el escenario 3D:", error);
+
     loading.textContent =
       "No se ha podido cargar el escenario 3D. Comprueba tu conexión.";
   }
 }
 
-// ==========================================
-// INICIAR
-// ==========================================
+// ============================================
+// INICIAR WEB
+// ============================================
 
 renderSongs();
 start3D();
