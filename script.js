@@ -630,125 +630,204 @@ async function start3D() {
     }
 
     // PERSONAJE ESTILO MII
+ // ============================================
+// PERSONAJE ESTILO MII — WII
+// ============================================
 
-    const character = new THREE.Group();
-    character.position.set(0, 0.28, 0.1);
-    scene.add(character);
+const character = new THREE.Group();
+character.position.set(0, 0.28, 0.1);
+scene.add(character);
 
-    const skin = new THREE.MeshStandardMaterial({
-      color: 0xffd5b9,
-      roughness: 0.72
-    });
+const skin = new THREE.MeshStandardMaterial({
+  color: 0xffd2b5,
+  roughness: 0.82
+});
 
-    const shirt = new THREE.MeshPhysicalMaterial({
-      color: 0xe84c45,
-      roughness: 0.3,
-      clearcoat: 0.7
-    });
+const shirt = new THREE.MeshPhysicalMaterial({
+  color: 0xe52e36,
+  roughness: 0.38,
+  clearcoat: 0.5
+});
 
-    const dark = new THREE.MeshStandardMaterial({
-      color: 0x263747,
-      roughness: 0.6
-    });
+const hairMaterial = new THREE.MeshStandardMaterial({
+  color: 0x30231f,
+  roughness: 0.9
+});
 
-    const body = new THREE.Mesh(
-      new THREE.SphereGeometry(0.55, 32, 24),
-      shirt
-    );
+const dark = new THREE.MeshStandardMaterial({
+  color: 0x292321
+});
 
-    body.scale.set(0.85, 1.15, 0.55);
-    body.position.y = 1.25;
-    character.add(body);
+const white = new THREE.MeshStandardMaterial({
+  color: 0xffffff
+});
 
-    const head = new THREE.Group();
-    head.position.set(0, 2.25, 0);
-    character.add(head);
+// CUERPO
 
-    const face = new THREE.Mesh(
-      new THREE.SphereGeometry(0.53, 40, 32),
-      skin
-    );
+const body = new THREE.Mesh(
+  new THREE.CapsuleGeometry(0.43, 0.65, 8, 24),
+  shirt
+);
+body.scale.set(1, 1, 0.72);
+body.position.y = 1.15;
+character.add(body);
 
-    face.scale.set(0.9, 1.05, 0.82);
-    head.add(face);
+// CUELLO
 
-    // PELO
+const neck = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.16, 0.18, 0.25, 24),
+  skin
+);
+neck.position.y = 1.78;
+character.add(neck);
 
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(
-        0.54, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.48
-      ),
-      dark
-    );
+// CABEZA
 
-    hair.position.y = 0.12;
-    head.add(hair);
+const head = new THREE.Group();
+head.position.set(0, 2.35, 0);
+character.add(head);
 
-    // OJOS
+const face = new THREE.Mesh(
+  new THREE.SphereGeometry(0.58, 48, 40),
+  skin
+);
+face.scale.set(0.91, 1.08, 0.82);
+head.add(face);
 
-    for (const x of [-0.17, 0.17]) {
-      const eye = new THREE.Mesh(
-        new THREE.SphereGeometry(0.045, 16, 16),
-        dark
-      );
+// OREJAS
 
-      eye.position.set(x, 0.04, 0.405);
-      head.add(eye);
-    }
+for (const side of [-1, 1]) {
+  const ear = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 24, 20),
+    skin
+  );
+  ear.scale.set(0.75, 1.15, 0.55);
+  ear.position.set(side * 0.52, -0.02, 0);
+  head.add(ear);
+}
 
-    // SONRISA
+// PELO
 
-    const smile = new THREE.Mesh(
-      new THREE.TorusGeometry(0.11, 0.018, 8, 24, Math.PI),
-      new THREE.MeshStandardMaterial({
-        color: 0x9b514d
-      })
-    );
+const hair = new THREE.Mesh(
+  new THREE.SphereGeometry(
+    0.59, 40, 32, 0, Math.PI * 2, 0, Math.PI * 0.49
+  ),
+  hairMaterial
+);
+hair.position.y = 0.12;
+head.add(hair);
 
-    smile.position.set(0, -0.16, 0.43);
-    smile.rotation.z = Math.PI;
-    head.add(smile);
+// FLEQUILLO
 
-    // BRAZOS
+for (let i = -2; i <= 2; i++) {
+  const lock = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 20, 16),
+    hairMaterial
+  );
+  lock.scale.set(1.1, 0.8, 0.7);
+  lock.position.set(i * 0.16, 0.34 - Math.abs(i) * 0.025, 0.43);
+  head.add(lock);
+}
 
-    const arms = [];
+// CEJAS Y OJOS
 
-    for (const side of [-1, 1]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.43, 1.55, 0);
-      character.add(pivot);
+for (const side of [-1, 1]) {
+  const eyebrow = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.025, 0.13, 4, 8),
+    hairMaterial
+  );
+  eyebrow.rotation.z = side * -0.08;
+  eyebrow.position.set(side * 0.19, 0.19, 0.47);
+  head.add(eyebrow);
 
-      const arm = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.13, 0.55, 5, 12),
-        shirt
-      );
+  const eyeWhite = new THREE.Mesh(
+    new THREE.SphereGeometry(0.085, 24, 20),
+    white
+  );
+  eyeWhite.scale.set(0.85, 1.2, 0.4);
+  eyeWhite.position.set(side * 0.19, 0.045, 0.475);
+  head.add(eyeWhite);
 
-      arm.position.y = -0.3;
-      arm.rotation.z = side * -0.2;
-      pivot.add(arm);
+  const pupil = new THREE.Mesh(
+    new THREE.SphereGeometry(0.043, 20, 16),
+    dark
+  );
+  pupil.position.set(side * 0.19, 0.045, 0.511);
+  head.add(pupil);
+}
 
-      const hand = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 20, 20),
-        skin
-      );
+// NARIZ
 
-      hand.position.set(0, -0.65, 0);
-      pivot.add(hand);
+const nose = new THREE.Mesh(
+  new THREE.SphereGeometry(0.075, 24, 20),
+  skin
+);
+nose.scale.set(0.8, 1, 0.85);
+nose.position.set(0, -0.07, 0.49);
+head.add(nose);
 
-      arms.push(pivot);
-    }
+// BOCA
 
-    // PIERNAS
+const smileCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.13, -0.22, 0.47),
+  new THREE.Vector3(-0.07, -0.27, 0.49),
+  new THREE.Vector3(0, -0.28, 0.50),
+  new THREE.Vector3(0.07, -0.27, 0.49),
+  new THREE.Vector3(0.13, -0.22, 0.47)
+]);
 
-    for (const x of [-0.2, 0.2]) {
-      const leg = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.13, 0.48, 5, 12),
-        dark
-      );
+const smile = new THREE.Mesh(
+  new THREE.TubeGeometry(smileCurve, 24, 0.014, 8, false),
+  new THREE.MeshStandardMaterial({ color: 0x854c43 })
+);
+head.add(smile);
 
-      leg.position.set(x, 0.42, 0);
-      character.add(leg);
-    }
+// BRAZOS Y MANOS
+
+const arms = [];
+
+for (const side of [-1, 1]) {
+  const pivot = new THREE.Group();
+  pivot.position.set(side * 0.43, 1.48, 0);
+  character.add(pivot);
+
+  const arm = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.14, 0.48, 6, 16),
+    shirt
+  );
+  arm.rotation.z = side * -0.22;
+  arm.position.y = -0.28;
+  pivot.add(arm);
+
+  const hand = new THREE.Mesh(
+    new THREE.SphereGeometry(0.15, 24, 20),
+    skin
+  );
+  hand.position.set(0, -0.58, 0.02);
+  pivot.add(hand);
+
+  arms.push(pivot);
+}
+
+// PIERNAS Y ZAPATOS
+
+for (const x of [-0.21, 0.21]) {
+  const leg = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.13, 0.43, 6, 16),
+    dark
+  );
+  leg.position.set(x, 0.43, 0);
+  character.add(leg);
+
+  const shoe = new THREE.Mesh(
+    new THREE.SphereGeometry(0.17, 24, 20),
+    dark
+  );
+  shoe.scale.set(1.2, 0.65, 1.5);
+  shoe.position.set(x, 0.13, 0.07);
+  character.add(shoe);
+}
+    
 
     // PARTÍCULAS
 
